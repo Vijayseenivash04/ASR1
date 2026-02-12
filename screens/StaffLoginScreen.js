@@ -3,19 +3,34 @@ import { View, TextInput, Button, Alert, StyleSheet } from 'react-native';
 
 export default function StaffLoginScreen({ navigation }) {
 
-  const [email, setEmail] = useState('');
+  const [userId, setUserId] = useState('');
+  const [password, setPassword] = useState('');
 
-  // ✅ Only these two emails allowed
+  // ✅ Only these 2 staff accounts allowed
   const allowedStaff = [
-    "vijayseenivashb583224104119@nprcolleges.org",
-    "santhoshm583224104096@nprcolleges.org"
+    {
+      userId: "vijay583224104119",
+      password: "vijay123"
+    },
+    {
+      userId: "san",
+      password: "123"
+    }
   ];
 
   const login = () => {
-    if (allowedStaff.includes(email.trim().toLowerCase())) {
+
+    const trimmedUser = userId.trim().toLowerCase();
+    const trimmedPass = password.trim();
+
+    const validUser = allowedStaff.find(
+      staff => staff.userId === trimmedUser && staff.password === trimmedPass
+    );
+
+    if (validUser) {
       navigation.navigate("StaffDashboard");
     } else {
-      Alert.alert("Access Denied", "You are not authorized staff");
+      Alert.alert("Access Denied", "Invalid User ID or Password");
     }
   };
 
@@ -23,11 +38,19 @@ export default function StaffLoginScreen({ navigation }) {
     <View style={styles.container}>
 
       <TextInput
-        placeholder="Enter Staff Email"
-        value={email}
-        onChangeText={setEmail}
+        placeholder="Enter User ID"
+        value={userId}
+        onChangeText={setUserId}
         style={styles.input}
         autoCapitalize="none"
+      />
+
+      <TextInput
+        placeholder="Enter Password"
+        value={password}
+        onChangeText={setPassword}
+        style={styles.input}
+        secureTextEntry={true}
       />
 
       <Button title="Login" onPress={login} />
@@ -38,7 +61,10 @@ export default function StaffLoginScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: {
-    padding: 20
+    padding: 20,
+    flex: 1,
+    justifyContent: 'flex-start',
+    backgroundColor: '#f0f0f0'
   },
   input: {
     borderWidth: 1,
@@ -47,3 +73,4 @@ const styles = StyleSheet.create({
     borderRadius: 5
   }
 });
+
