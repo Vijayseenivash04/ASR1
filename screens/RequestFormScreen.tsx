@@ -11,9 +11,11 @@ import {
   Alert,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { saveRequest, getRequests } from "../services/requestStorage";
 
 export default function RequestFormScreen({ route, navigation }: any) {
   const { type } = route.params || {};
+
   const today = new Date().toISOString().split("T")[0];
 
   const [reason, setReason] = useState("");
@@ -22,26 +24,34 @@ export default function RequestFormScreen({ route, navigation }: any) {
   const [days, setDays] = useState(1);
   const [image, setImage] = useState<string | null>(null);
 
-  // Auto calculate days
+  // ✅ Auto Calculate Days
   useEffect(() => {
     if (!endDate || endDate === startDate) {
       setDays(1);
     } else {
       const start = new Date(startDate);
       const end = new Date(endDate);
-      const diff =
-        Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) +
-        1;
-      setDays(diff > 0 ? diff : 1);
+
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        setDays(1);
+      } else {
+        const diff =
+          Math.ceil(
+            (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)
+          ) + 1;
+
+        setDays(diff > 0 ? diff : 1);
+      }
     }
   }, [startDate, endDate]);
 
+  // ✅ Image Picker
   const pickImage = async () => {
     const permission =
       await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
-      Alert.alert("Permission required");
+      Alert.alert("Permission required to upload image");
       return;
     }
 
@@ -55,26 +65,60 @@ export default function RequestFormScreen({ route, navigation }: any) {
     }
   };
 
-  const handleSubmit = () => {
-    if (!reason) {
-      Alert.alert("Reason required");
+  // ✅ Handle Submit
+  const handleSubmit = async () => {
+    if (!reason.trim()) {
+      Alert.alert("Reason is required");
+      return;
+    }
+
+    if (endDate && endDate < startDate) {
+      Alert.alert("End date cannot be before start date");
       return;
     }
 
     if (type === "OD" && !image) {
-      Alert.alert("Proof required for OD");
+      Alert.alert("Proof is mandatory for OD requests");
       return;
     }
 
-    Alert.alert("Request Submitted");
+    // 🔒 Lock one request per day
+    const existing = await getRequests();
+    const alreadySubmittedToday = existing.some(
+      (req: any) => req.submissionDate === today
+    );
+
+    if (alreadySubmittedToday) {
+      Alert.alert("Only one request allowed per day");
+      return;
+    }
+
+    const newRequest = {
+      id: Date.now().toString(),
+      type,
+      reason,
+      startDate,
+      endDate: endDate || startDate,
+      days,
+      status: "PENDING",
+      image,
+      submissionDate: today,
+    };
+
+    await saveRequest(newRequest);
+
+    Alert.alert("Request Submitted Successfully");
+
     navigation.goBack();
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView>
+      <ScrollView showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>
-          {type === "OD" ? "On-Duty Authorization" : "Leave Authorization"}
+          {type === "OD"
+            ? "On-Duty Authorization"
+            : "Leave Authorization"}
         </Text>
 
         {/* Reason */}
@@ -101,6 +145,7 @@ export default function RequestFormScreen({ route, navigation }: any) {
           style={styles.input}
           value={endDate}
           onChangeText={setEndDate}
+          placeholder="Optional"
         />
 
         {/* Days */}
